@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>らくらく献立</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Import Map: ライブラリの読み込み先を定義 -->
+    <script type="importmap">
+    {
+        "imports": {
+            "react": "https://esm.sh/react@18.2.0",
+            "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+            "lucide-react": "https://esm.sh/lucide-react@0.263.1"
+        }
+    }
+    </script>
+    
+    <!-- Babel Standalone: ブラウザでJSXを実行可能にする -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        /* スクロールバーを隠すユーティリティ */
+        .scrollbar-hide::-webkit-scrollbar {
+            display: none;
+        }
+        .scrollbar-hide {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <div id="root"></div>
+
+    <script type="text/babel" data-type="module">
+        import React, { useState, useEffect } from 'react';
+        import { createRoot } from 'react-dom/client';
+        import { RefreshCw, ChefHat, ShoppingCart, Info, Check, Trash2, Utensils, Leaf, Flame, Droplet, Coffee, Calendar, Star } from 'lucide-react';
+
+        // --- データセット: 献立レシピデータ ---
+        // カテゴリ: main (主菜), side (副菜), soup (汁物), staple (主食)
+        // スタイル: jp (和), us (洋), cn (中), ethnic (エスニック)
+        // event: イベントID (特定の日に優先表示)
+        const RECIPE_DB = [
+          // --- 主菜 (Main) ---
+          { id: 'm1', name: '豚の生姜焼き', category: 'main', style: 'jp', cal: 350, protein: 'high', veg: 'low', ingredients: ['豚肉', '生姜', '玉ねぎ', 'キャベツ'] },
+          { id: 'm2', name: 'サバの味噌煮', category: 'main', style: 'jp', cal: 320, protein: 'high', veg: 'none', ingredients: ['サバ', '生姜', '長ネギ'] },
+          { id: 'm3', name: '鶏肉の照り焼き', category: 'main', style: 'jp', cal: 400, protein: 'high', veg: 'low', ingredients: ['鶏もも肉', '長ネギ'] },
+          { id: 'm4', name: '鮭のムニエル', category: 'main', style: 'us', cal: 300, protein: 'high', veg: 'low', ingredients: ['鮭', 'バター', 'レモン'] },
+          { id: 'm5', name: 'ハンバーグ', category: 'main', style: 'us', cal: 450, protein: 'high', veg: 'low', ingredients: ['合い挽き肉', '玉ねぎ', '卵', 'パン粉'] },
+          { id: 'm6', name: 'ロールキャベツ', category: 'main', style: 'us', cal: 250, protein: 'med', veg: 'high', ingredients: ['キャベツ', '豚ひき肉', 'コンソメ'] },
+          { id: 'm7', name: '青椒肉絲', category: 'main', style: 'cn', cal: 300, protein: 'med', veg: 'med', ingredients: ['豚肉', 'ピーマン', 'たけのこ'] },
+          { id: 'm8', name: '麻婆豆腐', category: 'main', style: 'cn', cal: 380, protein: 'high', veg: 'low', ingredients: ['木綿豆腐', '豚ひき肉', '長ネギ'] },
+          { id: 'm9', name: '回鍋肉', category: 'main', style: 'cn', cal: 400, protein: 'med', veg: 'high', ingredients: ['豚バラ肉', 'キャベツ', 'ピーマン'] },
+          { id: 'm10', name: 'ガパオ炒め', category: 'main', style: 'ethnic', cal: 350, protein: 'high', veg: 'med', ingredients: ['鶏ひき肉', 'パプリカ', 'バジル', '卵'] },
+          { id: 'm11', name: 'タラの野菜あんかけ', category: 'main', style: 'jp', cal: 200, protein: 'med', veg: 'high', ingredients: ['タラ', '人参', '玉ねぎ', 'えのき'] },
+          { id: 'm12', name: '鶏むね肉のピカタ', category: 'main', style: 'us', cal: 280, protein: 'high', veg: 'low', ingredients: ['鶏むね肉', '卵', '粉チーズ'] },
+          { id: 'm13', name: '肉じゃが', category: 'main', style: 'jp', cal: 350, protein: 'med', veg: 'high', ingredients: ['豚肉', 'じゃがいも', '人参', '玉ねぎ', 'しらたき'] },
+          { id: 'm14', name: 'ブリ大根', category: 'main', style: 'jp', cal: 300, protein: 'high', veg: 'med', ingredients: ['ブリ', '大根', '生姜'] },
+          { id: 'm15', name: 'とんかつ', category: 'main', style: 'jp', cal: 500, protein: 'high', veg: 'low', ingredients: ['豚ロース肉', 'パン粉', '卵', 'キャベツ'] },
+          { id: 'm16', name: 'エビチリ', category: 'main', style: 'cn', cal: 280, protein: 'high', veg: 'low', ingredients: ['エビ', '長ネギ', '豆板醤'] },
+          { id: 'm17', name: '酢豚', category: 'main', style: 'cn', cal: 350, protein: 'med', veg: 'med', ingredients: ['豚角切り肉', '人参', 'ピーマン', '玉ねぎ'] },
+          { id: 'm18', name: 'チキンのトマト煮', category: 'main', style: 'us', cal: 320, protein: 'high', veg: 'med', ingredients: ['鶏もも肉', 'トマト缶', '玉ねぎ', 'きのこ'] },
+          { id: 'm19', name: 'マカロニグラタン', category: 'main', style: 'us', cal: 400, protein: 'med', veg: 'low', ingredients: ['マカロニ', '鶏肉', '玉ねぎ', '牛乳', 'チーズ'] },
+          { id: 'm20', name: 'タンドリーチキン', category: 'main', style: 'ethnic', cal: 300, protein: 'high', veg: 'low', ingredients: ['鶏もも肉', 'ヨーグルト', 'カレー粉'] },
+          { id: 'm21', name: 'アジの開き', category: 'main', style: 'jp', cal: 180, protein: 'high', veg: 'none', ingredients: ['アジの干物', '大根おろし'] },
+          { id: 'm22', name: '豚キムチ炒め', category: 'main', style: 'ethnic', cal: 320, protein: 'high', veg: 'med', ingredients: ['豚肉', 'キムチ', 'ニラ'] },
+          // イベント用 Main
+          { id: 'ev_m1', name: 'ローストチキン', category: 'main', style: 'us', event: 'christmas', cal: 450, protein: 'high', veg: 'low', ingredients: ['鶏もも肉', 'ローズマリー', 'じゃがいも'] },
+          { id: 'ev_m2', name: 'おせちプレート', category: 'main', style: 'jp', event: 'new_year', cal: 300, protein: 'med', veg: 'med', ingredients: ['黒豆', '数の子', '田作り', 'かまぼこ', '伊達巻'] },
+          { id: 'ev_m3', name: '海老の天ぷら', category: 'main', style: 'jp', event: 'new_years_eve', cal: 300, protein: 'med', veg: 'low', ingredients: ['海老', '天ぷら粉'] },
+          { id: 'ev_m4', name: 'パンプキングラタン', category: 'main', style: 'us', event: 'halloween', cal: 450, protein: 'med', veg: 'high', ingredients: ['カボチャ', 'チーズ', 'ホワイトソース', 'マカロニ'] },
+
+          // --- 副菜 (Side) ---
+          { id: 's1', name: 'ほうれん草の胡麻和え', category: 'side', style: 'jp', cal: 60, protein: 'low', veg: 'high', ingredients: ['ほうれん草', 'すりごま'] },
+          { id: 's2', name: 'きんぴらごぼう', category: 'side', style: 'jp', cal: 80, protein: 'low', veg: 'high', ingredients: ['ごぼう', '人参', '唐辛子'] },
+          { id: 's3', name: 'ひじきの煮物', category: 'side', style: 'jp', cal: 90, protein: 'low', veg: 'med', ingredients: ['ひじき', '大豆', '人参', '油揚げ'] },
+          { id: 's4', name: '冷奴', category: 'side', style: 'jp', cal: 80, protein: 'med', veg: 'none', ingredients: ['豆腐', 'かつお節', '生姜'] },
+          { id: 's5', name: 'だし巻き卵', category: 'side', style: 'jp', cal: 120, protein: 'med', veg: 'none', ingredients: ['卵'] },
+          { id: 's6', name: 'シーザーサラダ', category: 'side', style: 'us', cal: 150, protein: 'low', veg: 'high', ingredients: ['レタス', 'クルトン', '粉チーズ'] },
+          { id: 's7', name: '人参のラペ', category: 'side', style: 'us', cal: 70, protein: 'low', veg: 'high', ingredients: ['人参', 'レーズン', '酢'] },
+          { id: 's8', name: 'ポテトサラダ', category: 'side', style: 'us', cal: 200, protein: 'low', veg: 'med', ingredients: ['じゃがいも', 'きゅうり', 'ハム', 'マヨネーズ'] },
+          { id: 's9', name: 'ブロッコリーと卵のサラダ', category: 'side', style: 'us', cal: 120, protein: 'med', veg: 'high', ingredients: ['ブロッコリー', '卵'] },
+          { id: 's10', name: '春雨サラダ', category: 'side', style: 'cn', cal: 110, protein: 'low', veg: 'med', ingredients: ['春雨', 'きゅうり', 'ハム'] },
+          { id: 's11', name: 'もやしのナムル', category: 'side', style: 'cn', cal: 50, protein: 'low', veg: 'med', ingredients: ['もやし', 'ごま油', 'にんにく'] },
+          { id: 's12', name: 'たたききゅうり', category: 'side', style: 'cn', cal: 40, protein: 'low', veg: 'med', ingredients: ['きゅうり', 'ごま油', '唐辛子'] },
+          { id: 's13', name: '生春巻き', category: 'side', style: 'ethnic', cal: 100, protein: 'low', veg: 'high', ingredients: ['ライスペーパー', 'エビ', 'レタス', '香草'] },
+          { id: 's14', name: 'オクラのおかか和え', category: 'side', style: 'jp', cal: 30, protein: 'low', veg: 'med', ingredients: ['オクラ', 'かつお節'] },
+          { id: 's15', name: 'カボチャの煮物', category: 'side', style: 'jp', cal: 110, protein: 'low', veg: 'high', ingredients: ['カボチャ'] },
+          { id: 's16', name: '切り干し大根', category: 'side', style: 'jp', cal: 80, protein: 'low', veg: 'med', ingredients: ['切り干し大根', '人参', '油揚げ'] },
+          { id: 's17', name: 'タコときゅうりの酢の物', category: 'side', style: 'jp', cal: 50, protein: 'med', veg: 'med', ingredients: ['タコ', 'きゅうり', 'わかめ', '酢'] },
+          { id: 's18', name: 'コールスロー', category: 'side', style: 'us', cal: 120, protein: 'low', veg: 'high', ingredients: ['キャベツ', 'コーン', 'マヨネーズ'] },
+          { id: 's19', name: 'アスパラベーコン', category: 'side', style: 'us', cal: 100, protein: 'med', veg: 'med', ingredients: ['アスパラガス', 'ベーコン'] },
+          { id: 's20', name: 'ザーサイとネギの和え物', category: 'side', style: 'cn', cal: 40, protein: 'low', veg: 'low', ingredients: ['ザーサイ', '長ネギ'] },
+          { id: 's21', name: 'トマトと卵の炒め物', category: 'side', style: 'cn', cal: 150, protein: 'med', veg: 'med', ingredients: ['トマト', '卵'] },
+          { id: 's22', name: 'ブロッコリーのガーリック炒め', category: 'side', style: 'us', cal: 90, protein: 'low', veg: 'high', ingredients: ['ブロッコリー', 'にんにく', '唐辛子'] },
+          { id: 's23', name: '冷やしトマト', category: 'side', style: 'jp', cal: 30, protein: 'low', veg: 'high', ingredients: ['トマト'] },
+          { id: 's24', name: '小松菜の煮浸し', category: 'side', style: 'jp', cal: 40, protein: 'low', veg: 'high', ingredients: ['小松菜', '油揚げ'] },
+          // イベント用 Side
+          { id: 'ev_s1', name: '紅白なます', category: 'side', style: 'jp', event: 'new_year', cal: 40, protein: 'low', veg: 'med', ingredients: ['大根', '人参', '酢'] },
+          { id: 'ev_s2', name: 'カプレーゼ', category: 'side', style: 'us', event: 'christmas', cal: 180, protein: 'med', veg: 'med', ingredients: ['トマト', 'モッツァレラチーズ', 'バジル'] },
+
+          // --- 汁物 (Soup) ---
+          { id: 'sp1', name: '豆腐とわかめの味噌汁', category: 'soup', style: 'jp', cal: 50, protein: 'low', veg: 'med', ingredients: ['豆腐', 'わかめ', '味噌'] },
+          { id: 'sp2', name: '豚汁', category: 'soup', style: 'jp', cal: 150, protein: 'med', veg: 'high', ingredients: ['豚肉', '大根', '人参', 'ごぼう', '味噌'] },
+          { id: 'sp3', name: 'なめこと豆腐の味噌汁', category: 'soup', style: 'jp', cal: 50, protein: 'med', veg: 'low', ingredients: ['なめこ', '豆腐', '味噌'] },
+          { id: 'sp4', name: 'コーンポタージュ', category: 'soup', style: 'us', cal: 140, protein: 'low', veg: 'low', ingredients: ['コーンクリーム', '牛乳'] },
+          { id: 'sp5', name: 'ミネストローネ', category: 'soup', style: 'us', cal: 100, protein: 'low', veg: 'high', ingredients: ['トマト缶', '玉ねぎ', '人参', 'ベーコン'] },
+          { id: 'sp6', name: 'コンソメスープ', category: 'soup', style: 'us', cal: 40, protein: 'low', veg: 'med', ingredients: ['玉ねぎ', 'ベーコン', 'コンソメ'] },
+          { id: 'sp7', name: '中華風たまごスープ', category: 'soup', style: 'cn', cal: 60, protein: 'med', veg: 'low', ingredients: ['卵', '鶏ガラスープ', 'わかめ'] },
+          { id: 'sp8', name: '春雨スープ', category: 'soup', style: 'cn', cal: 90, protein: 'low', veg: 'med', ingredients: ['春雨', 'チンゲン菜', '鶏ガラスープ'] },
+          { id: 'sp9', name: 'トムヤムクン風スープ', category: 'soup', style: 'ethnic', cal: 80, protein: 'med', veg: 'med', ingredients: ['エビ', 'きのこ', 'レモン汁', '唐辛子'] },
+          { id: 'sp10', name: 'あさりの味噌汁', category: 'soup', style: 'jp', cal: 40, protein: 'med', veg: 'low', ingredients: ['あさり', '味噌', '長ネギ'] },
+          { id: 'sp11', name: 'けんちん汁', category: 'soup', style: 'jp', cal: 100, protein: 'low', veg: 'high', ingredients: ['大根', '人参', '里芋', 'こんにゃく', 'ごぼう'] },
+          { id: 'sp12', name: 'クラムチャウダー', category: 'soup', style: 'us', cal: 180, protein: 'med', veg: 'med', ingredients: ['あさり', 'じゃがいも', '人参', '牛乳'] },
+          { id: 'sp13', name: 'オニオングラタンスープ', category: 'soup', style: 'us', cal: 150, protein: 'low', veg: 'med', ingredients: ['玉ねぎ', 'バゲット', 'チーズ'] },
+          { id: 'sp14', name: 'ワンタンスープ', category: 'soup', style: 'cn', cal: 120, protein: 'med', veg: 'low', ingredients: ['ワンタン', '長ネギ', '青梗菜'] },
+          // イベント用 Soup
+          { id: 'ev_sp1', name: 'お雑煮', category: 'soup', style: 'jp', event: 'new_year', cal: 150, protein: 'med', veg: 'med', ingredients: ['餅', '小松菜', '鶏肉', '出汁'] },
+          { id: 'ev_sp2', name: 'はまぐりのお吸い物', category: 'soup', style: 'jp', event: 'hinamatsuri', cal: 30, protein: 'low', veg: 'none', ingredients: ['はまぐり', '三つ葉'] },
+          { id: 'ev_sp3', name: 'パンプキンスープ', category: 'soup', style: 'us', event: 'halloween', cal: 120, protein: 'low', veg: 'high', ingredients: ['カボチャ', '牛乳'] },
+          { id: 'ev_sp4', name: 'そうめん汁', category: 'soup', style: 'jp', event: 'tanabata', cal: 80, protein: 'low', veg: 'med', ingredients: ['そうめん', 'オクラ', '出汁'] },
+
+          // --- 主食 (Staple) ---
+          { id: 'st1', name: '白ごはん', category: 'staple', style: 'jp', cal: 250, protein: 'low', veg: 'none', ingredients: ['米'] },
+          { id: 'st2', name: '玄米・雑穀米', category: 'staple', style: 'jp', cal: 240, protein: 'low', veg: 'none', ingredients: ['玄米'] },
+          { id: 'st3', name: '食パン・バゲット', category: 'staple', style: 'us', cal: 200, protein: 'low', veg: 'none', ingredients: ['パン'] },
+          { id: 'st4', name: '納豆ご飯', category: 'staple', style: 'jp', cal: 340, protein: 'high', veg: 'none', ingredients: ['米', '納豆'] },
+          { id: 'st5', name: '卵かけご飯', category: 'staple', style: 'jp', cal: 330, protein: 'med', veg: 'none', ingredients: ['米', '卵'] },
+          { id: 'st6', name: 'チャーハン', category: 'staple', style: 'cn', cal: 450, protein: 'med', veg: 'med', ingredients: ['米', '卵', '長ネギ', 'チャーシュー'] },
+          { id: 'st7', name: 'バターライス', category: 'staple', style: 'us', cal: 300, protein: 'low', veg: 'none', ingredients: ['米', 'バター'] },
+          { id: 'st8', name: '炊き込みご飯', category: 'staple', style: 'jp', cal: 320, protein: 'med', veg: 'med', ingredients: ['米', 'きのこ', '人参', '油揚げ'] },
+          // イベント用 Staple
+          { id: 'ev_st1', name: '年越しそば', category: 'staple', style: 'jp', event: 'new_years_eve', cal: 300, protein: 'med', veg: 'low', ingredients: ['そば', 'ネギ', 'わさび', '出汁'] },
+          { id: 'ev_st2', name: '恵方巻', category: 'staple', style: 'jp', event: 'setsubun', cal: 500, protein: 'med', veg: 'med', ingredients: ['海苔', '酢飯', 'かんぴょう', 'きゅうり', '卵'] },
+          { id: 'ev_st3', name: 'ちらし寿司', category: 'staple', style: 'jp', event: 'hinamatsuri', cal: 400, protein: 'low', veg: 'med', ingredients: ['酢飯', 'レンコン', '錦糸卵', 'エビ', 'いくら'] },
+        ];
+
+        const STYLES = [
+          { id: 'all', label: 'なんでも (ランダム)', icon: <ChefHat size={18} /> },
+          { id: 'jp', label: '和食中心', icon: <Utensils size={18} /> },
+          { id: 'us', label: '洋食中心', icon: <Coffee size={18} /> },
+          { id: 'cn', label: '中華中心', icon: <Flame size={18} /> },
+        ];
+
+        // ご飯(jp)に合う洋食(us)のIDリスト
+        const RICE_COMPATIBLE_US_MAINS = ['m4', 'm5', 'm6', 'm12', 'm18']; 
+
+        // イベント定義
+        const EVENT_INFO = {
+          new_year: { label: 'お正月', icon: '🎍' },
+          setsubun: { label: '節分', icon: '👹' },
+          hinamatsuri: { label: 'ひな祭り', icon: '🎎' },
+          tanabata: { label: '七夕', icon: '🎋' },
+          halloween: { label: 'ハロウィン', icon: '🎃' },
+          christmas: { label: 'クリスマス', icon: '🎄' },
+          new_years_eve: { label: '大晦日', icon: '🔔' },
+        };
+
+        // --- ユーティリティ ---
+        const getRandomItem = (array) => {
+          if (!array || array.length === 0) return null;
+          return array[Math.floor(Math.random() * array.length)];
+        };
+
+        const filterByStyle = (array, style) => style === 'all' ? array : array.filter(item => item.style === style || item.style === 'ethnic');
+
+        const getEventFromDate = (dateString) => {
+          const date = new Date(dateString);
+          const month = date.getMonth() + 1;
+          const day = date.getDate();
+
+          if (month === 1 && day <= 3) return 'new_year';
+          if (month === 2 && day === 3) return 'setsubun';
+          if (month === 3 && day === 3) return 'hinamatsuri';
+          if (month === 7 && day === 7) return 'tanabata';
+          if (month === 10 && day === 31) return 'halloween';
+          if (month === 12 && day >= 24 && day <= 25) return 'christmas';
+          if (month === 12 && day === 31) return 'new_years_eve';
+          return null;
+        };
+
+        const App = () => {
+          const [menu, setMenu] = useState({ main: null, side1: null, side2: null, soup: null, staple: null });
+          const [selectedStyle, setSelectedStyle] = useState('all');
+          const [shoppingList, setShoppingList] = useState([]);
+          const [activeTab, setActiveTab] = useState('menu'); 
+          const [isLoading, setIsLoading] = useState(false);
+          
+          const [currentDate, setCurrentDate] = useState(new Date().toISOString().split('T')[0]);
+          const [currentEvent, setCurrentEvent] = useState(null);
+
+          useEffect(() => {
+            const evt = getEventFromDate(currentDate);
+            setCurrentEvent(evt);
+          }, [currentDate]);
+
+          const generateMenu = () => {
+            setIsLoading(true);
+            setTimeout(() => {
+              const activeEvent = getEventFromDate(currentDate);
+
+              let eventMain = null;
+              let eventSoup = null;
+              let eventStaple = null;
+              let eventSide = null;
+
+              if (activeEvent) {
+                const evMains = RECIPE_DB.filter(i => i.category === 'main' && i.event === activeEvent);
+                const evSoups = RECIPE_DB.filter(i => i.category === 'soup' && i.event === activeEvent);
+                const evStaples = RECIPE_DB.filter(i => i.category === 'staple' && i.event === activeEvent);
+                const evSides = RECIPE_DB.filter(i => i.category === 'side' && i.event === activeEvent);
+
+                if (evMains.length > 0) eventMain = getRandomItem(evMains);
+                if (evSoups.length > 0) eventSoup = getRandomItem(evSoups);
+                if (evStaples.length > 0) eventStaple = getRandomItem(evStaples);
+                if (evSides.length > 0) eventSide = getRandomItem(evSides);
+              }
+
+              let newStaple = eventStaple;
+              if (!newStaple) {
+                const staples = filterByStyle(RECIPE_DB.filter(i => i.category === 'staple'), selectedStyle);
+                newStaple = getRandomItem(staples);
+              }
+
+              const isCompatible = (dish) => {
+                if (dish.event === activeEvent && activeEvent) return true;
+
+                if (newStaple.style === 'us') {
+                  return dish.style === 'us';
+                }
+                if (newStaple.style === 'jp') {
+                   if (dish.style === 'us') {
+                     return RICE_COMPATIBLE_US_MAINS.includes(dish.id) || dish.category !== 'main';
+                   }
+                   return true; 
+                }
+                if (newStaple.style === 'cn') {
+                   return ['cn', 'jp', 'ethnic'].includes(dish.style);
+                }
+                return true;
+              };
+
+              const getCompatibleItems = (category) => {
+                let items = RECIPE_DB.filter(i => i.category === category);
+                items = filterByStyle(items, selectedStyle); 
+                return items.filter(isCompatible);
+              };
+
+              let newMain = eventMain;
+              if (!newMain) {
+                  const mains = getCompatibleItems('main');
+                  newMain = getRandomItem(mains);
+              }
+
+              let newSoup = eventSoup;
+              if (!newSoup) {
+                  let soups = RECIPE_DB.filter(i => i.category === 'soup');
+                  if (newStaple.style === 'us') {
+                     soups = soups.filter(s => s.style === 'us');
+                  } else {
+                     if (newMain && newMain.style === 'us') {
+                       soups = filterByStyle(soups, 'all'); 
+                     } else {
+                       soups = soups.filter(s => s.style !== 'us');
+                     }
+                  }
+                  soups = filterByStyle(soups, selectedStyle);
+                  newSoup = getRandomItem(soups);
+              }
+
+              let newSide1 = eventSide;
+              let sidesPool = getCompatibleItems('side');
+              
+              if (newStaple.style === 'us') {
+                 sidesPool = sidesPool.filter(s => s.style === 'us');
+              }
+
+              if (!newSide1) {
+                 let sides = RECIPE_DB.filter(i => i.category === 'side');
+                 if (newStaple.style === 'us') {
+                    sides = sides.filter(s => s.style === 'us');
+                 }
+                 sides = filterByStyle(sides, selectedStyle);
+                 newSide1 = getRandomItem(sides);
+              }
+
+              let newSide2 = getRandomItem(sidesPool.length > 0 ? sidesPool : RECIPE_DB.filter(i => i.category === 'side'));
+              
+              let finalSidesPool = RECIPE_DB.filter(i => i.category === 'side');
+              if (newStaple.style === 'us') finalSidesPool = finalSidesPool.filter(s => s.style === 'us');
+              finalSidesPool = filterByStyle(finalSidesPool, selectedStyle);
+
+              let retry = 0;
+              while ((!newSide2 || newSide2.id === newSide1.id) && retry < 10) {
+                newSide2 = getRandomItem(finalSidesPool);
+                retry++;
+              }
+
+              setMenu({
+                main: newMain,
+                side1: newSide1,
+                side2: newSide2,
+                soup: newSoup,
+                staple: newStaple
+              });
+              setIsLoading(false);
+            }, 400); 
+          };
+
+          useEffect(() => {
+            generateMenu();
+          }, []); // eslint-disable-line
+
+          useEffect(() => {
+            if (!menu.main) return;
+            const items = [menu.main, menu.side1, menu.side2, menu.soup, menu.staple].filter(Boolean);
+            const ingredients = new Set();
+            items.forEach(item => {
+              item.ingredients.forEach(ing => ingredients.add(ing));
+            });
+            setShoppingList(Array.from(ingredients).sort());
+          }, [menu]);
+
+          const calculateBalance = () => {
+            if (!menu.main) return { cal: 0, protein: 0, veg: 0 };
+            const items = [menu.main, menu.side1, menu.side2, menu.soup, menu.staple].filter(Boolean);
+            let totalCal = 0;
+            let vegScore = 0; 
+            let proteinScore = 0;
+
+            items.forEach(item => {
+              totalCal += item.cal;
+              if (item.veg === 'high') vegScore += 2;
+              if (item.veg === 'med') vegScore += 1;
+              if (item.protein === 'high') proteinScore += 2;
+              if (item.protein === 'med') proteinScore += 1;
+            });
+
+            return { cal: totalCal, veg: vegScore, protein: proteinScore };
+          };
+
+          const balance = calculateBalance();
+
+          const DishCard = ({ dish, label, colorClass }) => {
+            if (!dish) return null;
+            const isEventDish = dish.event === currentEvent && currentEvent !== null;
+
+            return (
+              <div className={`relative p-4 rounded-xl shadow-sm border-2 ${isEventDish ? 'border-yellow-400 ring-2 ring-yellow-200 ring-offset-2' : colorClass} bg-white transition-all duration-300 hover:shadow-md`}>
+                {isEventDish && (
+                  <div className="absolute -top-3 -right-2 bg-yellow-400 text-white p-1 rounded-full shadow-sm z-10 animate-bounce">
+                    <Star size={14} fill="white" />
+                  </div>
+                )}
+                <div className="absolute -top-3 left-3 bg-white px-2 text-xs font-bold text-gray-500 uppercase tracking-wider border rounded-full">
+                  {label}
+                </div>
+                <div className="mt-2 flex justify-between items-start">
+                  <div>
+                    <h3 className="text-lg font-bold text-gray-800 leading-tight">{dish.name}</h3>
+                    <div className="flex flex-wrap gap-1 mt-2">
+                      <span className="text-xs px-2 py-0.5 bg-gray-100 rounded text-gray-600">
+                        {dish.cal} kcal
+                      </span>
+                      {dish.style === 'jp' && <span className="text-xs px-2 py-0.5 bg-indigo-50 text-indigo-600 rounded">和食</span>}
+                      {dish.style === 'us' && <span className="text-xs px-2 py-0.5 bg-orange-50 text-orange-600 rounded">洋食</span>}
+                      {dish.style === 'cn' && <span className="text-xs px-2 py-0.5 bg-red-50 text-red-600 rounded">中華</span>}
+                      {dish.style === 'ethnic' && <span className="text-xs px-2 py-0.5 bg-teal-50 text-teal-600 rounded">エスニック</span>}
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-1 items-end">
+                     {dish.veg === 'high' && <Leaf size={16} className="text-green-500" />}
+                     {dish.protein === 'high' && <div className="text-xs font-bold text-blue-500 border border-blue-200 px-1 rounded">P多</div>}
+                  </div>
+                </div>
+                <div className="mt-3 text-xs text-gray-500">
+                  材料: {dish.ingredients.join('、')}
+                </div>
+              </div>
+            );
+          };
+
+          return (
+            <div className="min-h-screen bg-gray-50 font-sans text-gray-800 pb-20 md:pb-0">
+              {/* Header */}
+              <header className="bg-white shadow-sm sticky top-0 z-10">
+                <div className="max-w-md mx-auto px-4 py-3 flex justify-between items-center">
+                  <div className="flex items-center gap-2">
+                    <ChefHat className="text-orange-500" size={24} />
+                    <h1 className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-orange-500 to-red-500">
+                      らくらく献立
+                    </h1>
+                  </div>
+                  <button 
+                    onClick={() => setActiveTab(activeTab === 'menu' ? 'list' : 'menu')}
+                    className="p-2 rounded-full hover:bg-gray-100 relative"
+                  >
+                    {activeTab === 'menu' ? <ShoppingCart size={24} className="text-gray-600" /> : <Utensils size={24} className="text-gray-600" />}
+                    {activeTab === 'menu' && (
+                      <span className="absolute top-1 right-1 w-4 h-4 bg-red-500 text-white text-[10px] flex items-center justify-center rounded-full font-bold">
+                        {shoppingList.length}
+                      </span>
+                    )}
+                  </button>
+                </div>
+              </header>
+
+              <main className="max-w-md mx-auto p-4 space-y-6">
+
+                {/* --- MENU MODE --- */}
+                {activeTab === 'menu' && (
+                  <>
+                    {/* Date & Event Picker */}
+                    <div className="flex items-center justify-between bg-white p-3 rounded-xl border border-gray-100 shadow-sm">
+                      <div className="flex items-center gap-2">
+                        <Calendar size={18} className="text-orange-500" />
+                        <input 
+                          type="date" 
+                          value={currentDate} 
+                          onChange={(e) => setCurrentDate(e.target.value)}
+                          className="bg-transparent font-bold text-gray-700 focus:outline-none cursor-pointer"
+                        />
+                      </div>
+                      {currentEvent && (
+                        <div className="flex items-center gap-1 bg-yellow-100 text-yellow-800 px-3 py-1 rounded-full text-sm font-bold animate-pulse">
+                          <span>{EVENT_INFO[currentEvent]?.icon}</span>
+                          <span>{EVENT_INFO[currentEvent]?.label}</span>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Controls */}
+                    <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
+                      <label className="text-xs font-bold text-gray-400 mb-2 block uppercase">今日の気分は？</label>
+                      <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+                        {STYLES.map((style) => (
+                          <button
+                            key={style.id}
+                            onClick={() => setSelectedStyle(style.id)}
+                            className={`flex items-center gap-1 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
+                              selectedStyle === style.id 
+                                ? 'bg-orange-500 text-white shadow-md shadow-orange-200' 
+                                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                            }`}
+                          >
+                            {style.icon}
+                            {style.label}
+                          </button>
+                        ))}
+                      </div>
+                      
+                      <button 
+                        onClick={generateMenu}
+                        disabled={isLoading}
+                        className="w-full mt-4 bg-gray-900 text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-gray-800 transition-all active:scale-95 shadow-lg shadow-gray-300"
+                      >
+                        <RefreshCw size={20} className={isLoading ? "animate-spin" : ""} />
+                        {isLoading ? "献立を考える" : "献立を作成する"}
+                      </button>
+                    </div>
+
+                    {/* Menu Display */}
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between px-1">
+                        <h2 className="font-bold text-lg flex items-center gap-2">
+                          <span className="w-2 h-6 bg-orange-400 rounded-full"></span>
+                          ご提案メニュー
+                        </h2>
+                        <div className="flex gap-3 text-xs font-medium text-gray-500 bg-white px-3 py-1 rounded-full shadow-sm">
+                           <span className="flex items-center gap-1">
+                             <span className="w-2 h-2 rounded-full bg-orange-400"></span>
+                             約{balance.cal}kcal
+                           </span>
+                           {balance.veg >= 3 && (
+                             <span className="flex items-center gap-1 text-green-600">
+                               <Leaf size={10} /> 野菜たっぷり
+                             </span>
+                           )}
+                        </div>
+                      </div>
+
+                      {/* Tray Layout */}
+                      <div className={`grid grid-cols-2 gap-3 transition-opacity duration-300 ${isLoading ? 'opacity-50' : 'opacity-100'}`}>
+                        
+                        {/* Main Dish (Span 2) */}
+                        <div className="col-span-2">
+                          <DishCard dish={menu.main} label="主菜 (Main)" colorClass="border-orange-200 bg-orange-50/30" />
+                        </div>
+
+                        {/* Staple */}
+                        <div className="col-span-1">
+                           <DishCard dish={menu.staple} label="主食 (Rice/Bread)" colorClass="border-yellow-200 bg-yellow-50/30" />
+                        </div>
+
+                        {/* Soup */}
+                        <div className="col-span-1">
+                          <DishCard dish={menu.soup} label="汁物 (Soup)" colorClass="border-blue-200 bg-blue-50/30" />
+                        </div>
+
+                        {/* Sides */}
+                        <div className="col-span-1">
+                          <DishCard dish={menu.side1} label="副菜 ①" colorClass="border-green-200 bg-green-50/30" />
+                        </div>
+                        <div className="col-span-1">
+                          <DishCard dish={menu.side2} label="副菜 ②" colorClass="border-green-200 bg-green-50/30" />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Nutrition Hint */}
+                    <div className="bg-indigo-50 p-4 rounded-xl border border-indigo-100 flex gap-3 items-start">
+                      <Info className="text-indigo-500 shrink-0 mt-0.5" size={20} />
+                      <div className="text-sm text-indigo-800">
+                        <p className="font-bold mb-1">栄養バランスのポイント</p>
+                        <p className="opacity-80">
+                          {balance.veg < 3 
+                            ? 'もう少し野菜を足したい場合は、ミニトマトやブロッコリーを添えるのがおすすめです。' 
+                            : '野菜が豊富に含まれた素晴らしいバランスです！ビタミンもしっかり摂れます。'}
+                        </p>
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {/* --- SHOPPING LIST MODE --- */}
+                {activeTab === 'list' && (
+                  <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
+                    <div className="flex items-center justify-between mb-4">
+                       <h2 className="font-bold text-xl flex items-center gap-2">
+                         <ShoppingCart className="text-orange-500" />
+                         買い物リスト
+                       </h2>
+                       <button 
+                         onClick={() => navigator.clipboard.writeText(shoppingList.join('\n'))}
+                         className="text-xs bg-gray-200 px-3 py-1.5 rounded-lg hover:bg-gray-300 font-medium"
+                       >
+                         コピーする
+                       </button>
+                    </div>
+
+                    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                      <div className="p-4 bg-orange-50 border-b border-orange-100">
+                         <p className="text-sm text-orange-800 font-medium">
+                           {menu.main ? `${menu.main.name} 献立の材料` : 'メニューを作成してください'}
+                         </p>
+                      </div>
+                      {shoppingList.length > 0 ? (
+                        <ul className="divide-y divide-gray-100">
+                          {shoppingList.map((item, index) => (
+                            <li key={index} className="flex items-center p-4 hover:bg-gray-50 transition-colors cursor-pointer group">
+                              <div className="w-5 h-5 rounded border border-gray-300 mr-3 flex items-center justify-center text-white group-hover:border-orange-400 group-active:bg-orange-500">
+                                <Check size={12} className="opacity-0 group-active:opacity-100" />
+                              </div>
+                              <span className="text-gray-700">{item}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <div className="p-8 text-center text-gray-400">
+                          <p>まだメニューが決まっていません。</p>
+                          <button onClick={() => setActiveTab('menu')} className="mt-4 text-orange-500 font-bold underline">
+                            メニューを作る
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                    
+                    <div className="mt-6 text-center text-xs text-gray-400">
+                       ※調味料（醤油、味噌、塩コショウ、油など）はリストに含まれていません。
+                    </div>
+                  </div>
+                )}
+
+              </main>
+
+              {/* Mobile Tab Bar */}
+              <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 flex justify-around p-2 md:hidden">
+                <button 
+                  onClick={() => setActiveTab('menu')}
+                  className={`flex flex-col items-center p-2 rounded-lg w-full ${activeTab === 'menu' ? 'text-orange-500' : 'text-gray-400'}`}
+                >
+                  <Utensils size={24} />
+                  <span className="text-[10px] font-bold mt-1">献立</span>
+                </button>
+                <button 
+                   onClick={() => setActiveTab('list')}
+                   className={`flex flex-col items-center p-2 rounded-lg w-full ${activeTab === 'list' ? 'text-orange-500' : 'text-gray-400'}`}
+                >
+                  <ShoppingCart size={24} />
+                  <span className="text-[10px] font-bold mt-1">買い物</span>
+                </button>
+              </div>
+            </div>
+          );
+        };
+
+        const root = createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
